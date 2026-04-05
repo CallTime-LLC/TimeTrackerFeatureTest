@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1A1A1A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Calltime — Time Tracker</title>
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Design Tokens ── */
+    :root {
+      --bg:             #1A1A1A;
+      --bg-surface:     #2A2A2A;
+      --bg-input:       #333333;
+      --bg-hover:       #3A3A3A;
+
+      --primary:        #FECE11;
+      --primary-dim:    #E7B008;
+      --primary-glow:   rgba(254, 206, 17, 0.15);
+      --primary-text:   #000000;
+
+      --text:           #FFFFFF;
+      --text-secondary: #B0B0B0;
+      --text-tertiary:  #808080;
+
+      --success:        #22C55E;
+      --warning:        #E7B008;
+      --error:          #FF4444;
+      --info:           #24D7F6;
+
+      --border:         #404040;
+      --border-focus:   #666666;
+
+      --font:           -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      --font-mono:      'SF Mono', Menlo, Monaco, 'Cascadia Code', Consolas, monospace;
+
+      --radius-sm:      6px;
+      --radius-md:      10px;
+      --radius-lg:      14px;
+      --radius-full:    9999px;
+
+      --transition:     0.2s ease;
+      --transition-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* ── App Container ── */
+    #app {
+      position: relative;
+      max-width: 420px;
+      margin: 0 auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 24px 20px;
+      padding-top: max(24px, env(safe-area-inset-top));
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+    }
+
+    /* ── Screen Transitions ── */
+    .screen {
+      display: none;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity var(--transition-slow), transform var(--transition-slow);
+    }
+    .screen.active {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── Branding ── */
+    .brand {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .brand-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-lg);
+      background: var(--primary-glow);
+      border: 1px solid rgba(254, 206, 17, 0.2);
+      margin-bottom: 12px;
+    }
+    .brand-icon svg {
+      width: 28px;
+      height: 28px;
+      stroke: var(--primary);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .brand h1 {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: 2px;
+      text-shadow: 0 0 30px var(--primary-glow);
+    }
+    .brand p {
+      color: var(--text-tertiary);
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    /* ── Form Elements ── */
+    .form-group {
+      margin-bottom: 20px;
+    }
+    .form-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 8px;
+    }
+    .form-label svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    input[type="time"],
+    input[type="number"] {
+      width: 100%;
+      height: 52px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      text-align: center;
+      outline: none;
+      transition: border-color var(--transition);
+      -webkit-appearance: none;
+    }
+    input:focus {
+      border-color: var(--primary);
+    }
+    input::placeholder {
+      color: var(--text-tertiary);
+    }
+    /* Hide number spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; }
+
+    .input-with-prefix {
+      position: relative;
+    }
+    .input-prefix {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+      pointer-events: none;
+    }
+    .input-with-prefix input {
+      padding-left: 36px;
+    }
+
+    /* ── Toggle Group ── */
+    .toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .toggle-btn {
+      height: 48px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      color: var(--text-tertiary);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .toggle-btn:active {
+      transform: scale(0.97);
+    }
+    .toggle-btn.active {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+      box-shadow: 0 0 20px var(--primary-glow);
+    }
+
+    /* ── Collapsible Rules ── */
+    .rules-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+      -webkit-tap-highlight-color: transparent;
+      margin-bottom: 0;
+    }
+    .rules-toggle:hover {
+      background: var(--bg-hover);
+    }
+    .rules-toggle .arrow {
+      transition: transform var(--transition);
+      font-size: 12px;
+    }
+    .rules-toggle.open .arrow {
+      transform: rotate(180deg);
+    }
+    .rules-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+    .rules-content.open {
+      max-height: 500px;
+    }
+    .rules-inner {
+      padding: 16px 0 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .rules-inner .form-group {
+      margin-bottom: 0;
+    }
+    .rules-inner input {
+      height: 44px;
+      font-size: 15px;
+    }
+    .rules-inner .form-label {
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+
+    /* ── Primary Button ── */
+    .btn-primary {
+      width: 100%;
+      height: 56px;
+      border: none;
+      border-radius: var(--radius-lg);
+      background: var(--primary);
+      color: var(--primary-text);
+      font-family: var(--font);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all var(--transition);
+      -webkit-tap-highlight-color: transparent;
+      margin-top: 8px;
+    }
+    .btn-primary:not(:disabled):hover {
+      background: var(--primary-dim);
+      box-shadow: 0 0 30px var(--primary-glow);
+    }
+    .btn-primary:not(:disabled):active {
+      transform: scale(0.97);
+    }
+    .btn-primary:disabled {
+      opacity: 0.25;
+      cursor: not-allowed;
+    }
+
+    /* ── Secondary Button ── */
+    .btn-secondary {
+      width: 100%;
+      height: 52px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+    }
+    .btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    /* ── Danger Button ── */
+    .btn-danger {
+      width: 100%;
+      height: 56px;
+      border: 2px solid var(--error);
+      border-radius: var(--radius-lg);
+      background: transparent;
+      color: var(--error);
+      font-family: var(--font);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all var(--transition);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-danger:hover {
+      background: rgba(255, 68, 68, 0.1);
+    }
+    .btn-danger:active {
+      transform: scale(0.97);
+    }
+
+    /* ══════════════════════════════════════════
+       Screen 2: Tracking
+       ══════════════════════════════════════════ */
+    .tracking-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .current-time {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    .rate-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 14px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      transition: all 0.4s ease;
+    }
+    .rate-badge.base {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    .rate-badge.ot {
+      background: rgba(231, 176, 8, 0.15);
+      color: var(--warning);
+      border: 1px solid rgba(231, 176, 8, 0.3);
+    }
+    .rate-badge.dt {
+      background: rgba(255, 68, 68, 0.15);
+      color: var(--error);
+      border: 1px solid rgba(255, 68, 68, 0.3);
+    }
+
+    .earnings-hero {
+      text-align: center;
+      padding: 24px 0 32px;
+    }
+    .earnings-display {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--primary);
+      text-shadow: 0 0 40px var(--primary-glow);
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+    .earnings-dollars {
+      font-size: clamp(48px, 12vw, 64px);
+    }
+    .earnings-cents {
+      font-size: clamp(28px, 7vw, 36px);
+      opacity: 0.7;
+      vertical-align: top;
+    }
+    .hours-elapsed {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--text-tertiary);
+      margin-top: 4px;
+    }
+
+    /* ── Breakdown Card ── */
+    .breakdown-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      font-size: 14px;
+    }
+    .breakdown-row .label {
+      color: var(--text-secondary);
+    }
+    .breakdown-row .value {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text);
+    }
+    .breakdown-row.penalty .label {
+      color: var(--error);
+    }
+    .breakdown-row.penalty .value {
+      color: var(--error);
+    }
+    .breakdown-row.hidden {
+      display: none;
+    }
+    .breakdown-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+    .breakdown-row.total .label {
+      color: var(--text);
+      font-weight: 700;
+    }
+    .breakdown-row.total .value {
+      color: var(--primary);
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    /* ── Lunch Section ── */
+    .lunch-section {
+      margin-bottom: 20px;
+    }
+    .lunch-info {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+    .lunch-info.active {
+      color: var(--info);
+    }
+    .meal-penalty-warning {
+      text-align: center;
+      margin-top: 10px;
+      padding: 10px 16px;
+      background: rgba(255, 68, 68, 0.1);
+      border: 1px solid rgba(255, 68, 68, 0.25);
+      border-radius: var(--radius-md);
+      color: var(--error);
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+    }
+    .meal-penalty-warning.visible {
+      display: block;
+    }
+    .lunch-done-info {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-tertiary);
+      margin-top: 10px;
+      display: none;
+    }
+    .lunch-done-info.visible {
+      display: block;
+    }
+
+    .tracking-actions {
+      margin-top: 24px;
+    }
+
+    /* ── Wrap Confirmation Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.visible {
+      display: flex;
+    }
+    .modal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+    }
+    .modal h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .modal p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+    }
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .modal-actions button {
+      height: 48px;
+      border-radius: var(--radius-md);
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all var(--transition);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .modal-actions button:active {
+      transform: scale(0.97);
+    }
+    .btn-modal-cancel {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    .btn-modal-confirm {
+      background: var(--error);
+      border: none;
+      color: var(--text);
+    }
+
+    /* ══════════════════════════════════════════
+       Screen 3: Summary
+       ══════════════════════════════════════════ */
+    .summary-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .summary-header h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 4px;
+    }
+    .summary-date {
+      font-size: 13px;
+      color: var(--text-tertiary);
+    }
+
+    .summary-hero {
+      text-align: center;
+      padding: 20px 0 32px;
+    }
+    .summary-total {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--primary);
+      text-shadow: 0 0 40px var(--primary-glow);
+      line-height: 1;
+    }
+    .summary-total .dollars {
+      font-size: clamp(44px, 11vw, 58px);
+    }
+    .summary-total .cents {
+      font-size: clamp(26px, 6.5vw, 32px);
+      opacity: 0.7;
+      vertical-align: top;
+    }
+    .summary-label {
+      font-size: 13px;
+      color: var(--text-tertiary);
+      margin-top: 8px;
+    }
+
+    .summary-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      margin-bottom: 24px;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      font-size: 14px;
+    }
+    .summary-row .label {
+      color: var(--text-secondary);
+    }
+    .summary-row .value {
+      font-family: var(--font-mono);
+      font-weight: 500;
+      color: var(--text);
+    }
+    .summary-row.penalty .label,
+    .summary-row.penalty .value {
+      color: var(--error);
+    }
+    .summary-row.total {
+      padding-top: 12px;
+    }
+    .summary-row.total .label {
+      font-weight: 700;
+      color: var(--text);
+    }
+    .summary-row.total .value {
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 18px;
+    }
+    .summary-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    /* ── Utility ── */
+    .mt-12 { margin-top: 12px; }
+    .mt-20 { margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+
+    <!-- ══════ Screen 1: Setup ══════ -->
+    <section id="screen-setup" class="screen active">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
+        </div>
+        <h1>CALLTIME</h1>
+        <p>Track your money. Every second.</p>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Call Time
+        </label>
+        <input type="time" id="input-calltime" value="08:00">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">
+          <svg viewBox="0 0 24 24"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          Rate Type
+        </label>
+        <div class="toggle-group" id="toggle-rate-type">
+          <button class="toggle-btn active" data-value="day">Day Rate</button>
+          <button class="toggle-btn" data-value="hourly">Hourly</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Base Hours</label>
+        <div class="toggle-group" id="toggle-base-hours">
+          <button class="toggle-btn active" data-value="10">10-Hour Day</button>
+          <button class="toggle-btn" data-value="12">12-Hour Day</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" id="rate-label">$/10hr Day</label>
+        <div class="input-with-prefix">
+          <span class="input-prefix">$</span>
+          <input type="number" id="input-rate" inputmode="decimal" placeholder="700">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <button class="rules-toggle" id="rules-toggle">
+          Rules & Penalties <span class="arrow">&#9660;</span>
+        </button>
+        <div class="rules-content" id="rules-content">
+          <div class="rules-inner">
+            <div class="form-group">
+              <label class="form-label">OT Multiplier</label>
+              <input type="number" id="input-ot-mult" inputmode="decimal" value="1.5" step="0.1">
+            </div>
+            <div class="form-group">
+              <label class="form-label">DT Multiplier</label>
+              <input type="number" id="input-dt-mult" inputmode="decimal" value="2.0" step="0.1">
+            </div>
+            <div class="form-group">
+              <label class="form-label">DT After (hrs)</label>
+              <input type="number" id="input-dt-threshold" inputmode="numeric" value="12">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Meal Penalty $</label>
+              <input type="number" id="input-meal-penalty" inputmode="decimal" value="50">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Meal Grace (hrs)</label>
+              <input type="number" id="input-meal-grace" inputmode="decimal" value="6" step="0.5">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btn-start" disabled>START TRACKING</button>
+    </section>
+
+    <!-- ══════ Screen 2: Tracking ══════ -->
+    <section id="screen-tracking" class="screen">
+      <div class="tracking-header">
+        <span class="current-time" id="current-time">--:--:--</span>
+        <span class="rate-badge base" id="rate-badge">BASE</span>
+      </div>
+
+      <div class="earnings-hero">
+        <div class="earnings-display">
+          <span class="earnings-dollars" id="earnings-dollars">$0</span><span class="earnings-cents" id="earnings-cents">.00</span>
+        </div>
+        <div class="hours-elapsed" id="hours-elapsed">0h 0m 0s elapsed</div>
+      </div>
+
+      <div class="breakdown-card">
+        <div class="breakdown-row">
+          <span class="label">Base Pay</span>
+          <span class="value" id="bd-base">$0.00</span>
+        </div>
+        <div class="breakdown-row" id="bd-ot-row">
+          <span class="label" id="bd-ot-label">OT Pay (1.5x)</span>
+          <span class="value" id="bd-ot">$0.00</span>
+        </div>
+        <div class="breakdown-row hidden" id="bd-dt-row">
+          <span class="label" id="bd-dt-label">DT Pay (2x)</span>
+          <span class="value" id="bd-dt">$0.00</span>
+        </div>
+        <div class="breakdown-row penalty hidden" id="bd-penalty-row">
+          <span class="label">Meal Penalties</span>
+          <span class="value" id="bd-penalty">$0.00</span>
+        </div>
+        <div class="breakdown-divider"></div>
+        <div class="breakdown-row total">
+          <span class="label">Total</span>
+          <span class="value" id="bd-total">$0.00</span>
+        </div>
+      </div>
+
+      <div class="lunch-section">
+        <button class="btn-secondary" id="btn-lunch">Start Lunch</button>
+        <div class="lunch-info" id="lunch-info"></div>
+        <div class="meal-penalty-warning" id="meal-warning">Meal penalty accruing — no lunch break taken</div>
+        <div class="lunch-done-info" id="lunch-done-info"></div>
+      </div>
+
+      <div class="tracking-actions">
+        <button class="btn-danger" id="btn-wrap">WRAP</button>
+      </div>
+    </section>
+
+    <!-- ══════ Screen 3: Summary ══════ -->
+    <section id="screen-summary" class="screen">
+      <div class="summary-header">
+        <h2>Day Summary</h2>
+        <div class="summary-date" id="summary-date"></div>
+      </div>
+
+      <div class="summary-hero">
+        <div class="summary-total">
+          <span class="dollars" id="sum-dollars">$0</span><span class="cents" id="sum-cents">.00</span>
+        </div>
+        <div class="summary-label">Total Earned</div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-row">
+          <span class="label">Call Time</span>
+          <span class="value" id="sum-call"></span>
+        </div>
+        <div class="summary-row">
+          <span class="label">Wrap Time</span>
+          <span class="value" id="sum-wrap"></span>
+        </div>
+        <div class="summary-row">
+          <span class="label">Total Hours</span>
+          <span class="value" id="sum-hours"></span>
+        </div>
+        <div class="summary-row">
+          <span class="label">Lunch</span>
+          <span class="value" id="sum-lunch"></span>
+        </div>
+        <div class="summary-divider"></div>
+        <div class="summary-row">
+          <span class="label" id="sum-base-label">Base (10h)</span>
+          <span class="value" id="sum-base"></span>
+        </div>
+        <div class="summary-row" id="sum-ot-row">
+          <span class="label" id="sum-ot-label">OT 1.5x</span>
+          <span class="value" id="sum-ot"></span>
+        </div>
+        <div class="summary-row hidden" id="sum-dt-row">
+          <span class="label" id="sum-dt-label">DT 2x</span>
+          <span class="value" id="sum-dt"></span>
+        </div>
+        <div class="summary-row penalty hidden" id="sum-penalty-row">
+          <span class="label" id="sum-penalty-label">Meal Penalties</span>
+          <span class="value" id="sum-penalty"></span>
+        </div>
+        <div class="summary-divider"></div>
+        <div class="summary-row total">
+          <span class="label">TOTAL EARNED</span>
+          <span class="value" id="sum-total"></span>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btn-new-day">NEW DAY</button>
+    </section>
+
+    <!-- ══════ Wrap Confirmation Modal ══════ -->
+    <div class="modal-overlay" id="wrap-modal">
+      <div class="modal">
+        <h3>Wrap for the day?</h3>
+        <p>This will end tracking and show your day summary.</p>
+        <div class="modal-actions">
+          <button class="btn-modal-cancel" id="wrap-cancel">Cancel</button>
+          <button class="btn-modal-confirm" id="wrap-confirm">Wrap</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    // ── Constants ──
+    const STORAGE_KEY = 'calltime-tracker';
+    const MS_PER_HOUR = 3600000;
+    const MS_PER_HALF_HOUR = 1800000;
+
+    // ── State ──
+    const state = {
+      callTime: '08:00',
+      rateType: 'day',
+      baseHours: 10,
+      rate: 0,
+      rules: {
+        otMultiplier: 1.5,
+        dtMultiplier: 2.0,
+        dtThreshold: 12,
+        mealPenaltyAmount: 50,
+        mealGracePeriod: 6,
+      },
+      // Tracking
+      isTracking: false,
+      callTimeDate: null,
+      lunchStartTime: null,
+      lunchEndTime: null,
+      lunchTotalMs: 0,
+      isOnLunch: false,
+      wrapTime: null,
+    };
+
+    // ── DOM Cache ──
+    const $ = (id) => document.getElementById(id);
+    const dom = {
+      // Setup
+      inputCallTime:    $('input-calltime'),
+      toggleRateType:   $('toggle-rate-type'),
+      toggleBaseHours:  $('toggle-base-hours'),
+      rateLabel:        $('rate-label'),
+      inputRate:        $('input-rate'),
+      rulesToggle:      $('rules-toggle'),
+      rulesContent:     $('rules-content'),
+      inputOtMult:      $('input-ot-mult'),
+      inputDtMult:      $('input-dt-mult'),
+      inputDtThreshold: $('input-dt-threshold'),
+      inputMealPenalty: $('input-meal-penalty'),
+      inputMealGrace:   $('input-meal-grace'),
+      btnStart:         $('btn-start'),
+      // Tracking
+      currentTime:      $('current-time'),
+      rateBadge:        $('rate-badge'),
+      earningsDollars:  $('earnings-dollars'),
+      earningsCents:    $('earnings-cents'),
+      hoursElapsed:     $('hours-elapsed'),
+      bdBase:           $('bd-base'),
+      bdOtLabel:        $('bd-ot-label'),
+      bdOt:             $('bd-ot'),
+      bdOtRow:          $('bd-ot-row'),
+      bdDtLabel:        $('bd-dt-label'),
+      bdDt:             $('bd-dt'),
+      bdDtRow:          $('bd-dt-row'),
+      bdPenalty:        $('bd-penalty'),
+      bdPenaltyRow:     $('bd-penalty-row'),
+      bdTotal:          $('bd-total'),
+      btnLunch:         $('btn-lunch'),
+      lunchInfo:        $('lunch-info'),
+      mealWarning:      $('meal-warning'),
+      lunchDoneInfo:    $('lunch-done-info'),
+      btnWrap:          $('btn-wrap'),
+      // Summary
+      summaryDate:      $('summary-date'),
+      sumDollars:       $('sum-dollars'),
+      sumCents:         $('sum-cents'),
+      sumCall:          $('sum-call'),
+      sumWrap:          $('sum-wrap'),
+      sumHours:         $('sum-hours'),
+      sumLunch:         $('sum-lunch'),
+      sumBaseLabel:     $('sum-base-label'),
+      sumBase:          $('sum-base'),
+      sumOtLabel:       $('sum-ot-label'),
+      sumOt:            $('sum-ot'),
+      sumOtRow:         $('sum-ot-row'),
+      sumDtLabel:       $('sum-dt-label'),
+      sumDt:            $('sum-dt'),
+      sumDtRow:         $('sum-dt-row'),
+      sumPenaltyLabel:  $('sum-penalty-label'),
+      sumPenalty:       $('sum-penalty'),
+      sumPenaltyRow:    $('sum-penalty-row'),
+      sumTotal:         $('sum-total'),
+      btnNewDay:        $('btn-new-day'),
+      // Modal
+      wrapModal:        $('wrap-modal'),
+      wrapCancel:       $('wrap-cancel'),
+      wrapConfirm:      $('wrap-confirm'),
+      // Screens
+      screenSetup:      $('screen-setup'),
+      screenTracking:   $('screen-tracking'),
+      screenSummary:    $('screen-summary'),
+    };
+
+    // ── Formatting ──
+    function formatMoney(val) {
+      const abs = Math.abs(val);
+      return (val < 0 ? '-$' : '$') + abs.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+
+    function splitMoney(val) {
+      const str = Math.abs(val).toFixed(2);
+      const parts = str.split('.');
+      const prefix = val < 0 ? '-$' : '$';
+      return {
+        dollars: prefix + Number(parts[0]).toLocaleString('en-US'),
+        cents: '.' + parts[1],
+      };
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return h + 'h ' + m + 'm ' + s + 's';
+    }
+
+    function formatDurationShort(ms) {
+      const totalMin = Math.floor(ms / 60000);
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      if (h > 0) return h + 'h ' + m + 'm';
+      return m + 'm';
+    }
+
+    function formatHoursMinutes(hours) {
+      const h = Math.floor(hours);
+      const m = Math.round((hours - h) * 60);
+      if (h > 0 && m > 0) return h + 'h ' + m + 'm';
+      if (h > 0) return h + 'h';
+      return m + 'm';
+    }
+
+    function formatTime12(date) {
+      return date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
+    }
+
+    function formatTime24(date) {
+      return date.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      });
+    }
+
+    // ── Calculation Engine ──
+    function calculateEarnings(st, now) {
+      const callMs = st.callTimeDate.getTime();
+      const nowMs = now.getTime();
+
+      // Lunch time
+      var lunchMs = st.lunchTotalMs;
+      if (st.isOnLunch && st.lunchStartTime) {
+        lunchMs += (nowMs - st.lunchStartTime.getTime());
+      }
+
+      var workedMs = nowMs - callMs - lunchMs;
+      if (workedMs < 0) workedMs = 0;
+      var workedHours = workedMs / MS_PER_HOUR;
+
+      // Hourly rate
+      var hourlyRate = st.rateType === 'day'
+        ? st.rate / st.baseHours
+        : st.rate;
+
+      // Hour buckets
+      var baseHours = Math.min(workedHours, st.baseHours);
+      var otStart = st.baseHours;
+      var dtStart = st.rules.dtThreshold;
+      var otHours = 0;
+      var dtHours = 0;
+
+      if (workedHours > otStart) {
+        if (dtStart > otStart && workedHours <= dtStart) {
+          otHours = workedHours - otStart;
+        } else if (dtStart > otStart) {
+          otHours = dtStart - otStart;
+          dtHours = workedHours - dtStart;
+        } else {
+          // DT threshold <= base hours means no OT zone, straight to DT
+          dtHours = workedHours - otStart;
+        }
+      }
+
+      var basePay = hourlyRate * baseHours;
+      var otPay = hourlyRate * st.rules.otMultiplier * otHours;
+      var dtPay = hourlyRate * st.rules.dtMultiplier * dtHours;
+
+      // Meal penalties
+      var mealPenalties = calculateMealPenalties(st, now);
+
+      var total = basePay + otPay + dtPay + mealPenalties.amount;
+
+      var currentRate = 'base';
+      if (dtHours > 0) currentRate = 'dt';
+      else if (otHours > 0) currentRate = 'ot';
+
+      return {
+        workedHours: workedHours,
+        baseHours: baseHours,
+        otHours: otHours,
+        dtHours: dtHours,
+        hourlyRate: hourlyRate,
+        basePay: basePay,
+        otPay: otPay,
+        dtPay: dtPay,
+        mealPenalties: mealPenalties.amount,
+        mealPenaltyCount: mealPenalties.count,
+        total: total,
+        lunchMs: lunchMs,
+        currentRate: currentRate,
+        workedMs: workedMs,
+      };
+    }
+
+    function calculateMealPenalties(st, now) {
+      var graceEndMs = st.callTimeDate.getTime() + (st.rules.mealGracePeriod * MS_PER_HOUR);
+      var nowMs = now.getTime();
+
+      // Grace period not ended yet
+      if (nowMs <= graceEndMs) {
+        return { amount: 0, count: 0 };
+      }
+
+      // Lunch was started before grace period ended — no penalty
+      if (st.lunchStartTime) {
+        var lunchStartMs = st.lunchStartTime.getTime();
+        // If currently on lunch, the start time is the current lunch
+        // If lunch is done, check the original start time
+        if (lunchStartMs <= graceEndMs) {
+          return { amount: 0, count: 0 };
+        }
+        // Lunch started after grace — penalty accrued from grace end to lunch start
+        var penaltyMs = lunchStartMs - graceEndMs;
+        var count = Math.ceil(penaltyMs / MS_PER_HALF_HOUR);
+        return { amount: count * st.rules.mealPenaltyAmount, count: count };
+      }
+
+      // No lunch taken at all — penalty accruing from grace end to now
+      // But only count if not currently on lunch (which is handled above)
+      var penaltyMs = nowMs - graceEndMs;
+      var count = Math.ceil(penaltyMs / MS_PER_HALF_HOUR);
+      return { amount: count * st.rules.mealPenaltyAmount, count: count };
+    }
+
+    // ── Animation ──
+    var displayedEarnings = 0;
+    var animFrameId = null;
+    var lastDomUpdate = 0;
+
+    function tick(timestamp) {
+      if (!state.isTracking) return;
+
+      var now = new Date();
+      var earnings = calculateEarnings(state, now);
+
+      // Smooth lerp for earnings display
+      var diff = earnings.total - displayedEarnings;
+      if (Math.abs(diff) < 0.005) {
+        displayedEarnings = earnings.total;
+      } else {
+        displayedEarnings += diff * 0.18;
+      }
+
+      // Update earnings display every frame
+      var money = splitMoney(displayedEarnings);
+      dom.earningsDollars.textContent = money.dollars;
+      dom.earningsCents.textContent = money.cents;
+
+      // Throttle secondary updates to ~4fps
+      if (timestamp - lastDomUpdate > 250) {
+        lastDomUpdate = timestamp;
+        updateTrackingUI(earnings, now);
+      }
+
+      animFrameId = requestAnimationFrame(tick);
+    }
+
+    function updateTrackingUI(e, now) {
+      // Current time
+      dom.currentTime.textContent = formatTime24(now);
+
+      // Hours elapsed
+      dom.hoursElapsed.textContent = formatDuration(e.workedMs) + ' elapsed';
+
+      // Rate badge
+      dom.rateBadge.className = 'rate-badge ' + e.currentRate;
+      if (e.currentRate === 'base') dom.rateBadge.textContent = 'BASE';
+      else if (e.currentRate === 'ot') dom.rateBadge.textContent = 'OT ' + state.rules.otMultiplier + 'x';
+      else dom.rateBadge.textContent = 'DOUBLE TIME ' + state.rules.dtMultiplier + 'x';
+
+      // Breakdown
+      dom.bdBase.textContent = formatMoney(e.basePay);
+      dom.bdOtLabel.textContent = 'OT Pay (' + state.rules.otMultiplier + 'x)';
+      dom.bdOt.textContent = formatMoney(e.otPay);
+
+      if (e.dtHours > 0 || e.currentRate === 'dt') {
+        dom.bdDtRow.classList.remove('hidden');
+        dom.bdDtLabel.textContent = 'DT Pay (' + state.rules.dtMultiplier + 'x)';
+        dom.bdDt.textContent = formatMoney(e.dtPay);
+      }
+
+      if (e.mealPenaltyCount > 0) {
+        dom.bdPenaltyRow.classList.remove('hidden');
+        dom.bdPenalty.textContent = formatMoney(e.mealPenalties);
+      }
+
+      dom.bdTotal.textContent = formatMoney(e.total);
+
+      // Lunch info
+      if (state.isOnLunch) {
+        var lunchElapsed = Date.now() - state.lunchStartTime.getTime();
+        dom.lunchInfo.textContent = 'Lunch: ' + formatDurationShort(lunchElapsed);
+        dom.lunchInfo.classList.add('active');
+        dom.lunchInfo.style.display = '';
+      } else if (state.lunchEndTime) {
+        dom.lunchInfo.style.display = 'none';
+      } else {
+        dom.lunchInfo.style.display = 'none';
+      }
+
+      // Meal penalty warning
+      var graceEndMs = state.callTimeDate.getTime() + (state.rules.mealGracePeriod * MS_PER_HOUR);
+      var isPastGrace = Date.now() > graceEndMs;
+      var noLunchYet = !state.lunchStartTime;
+      if (isPastGrace && noLunchYet) {
+        dom.mealWarning.classList.add('visible');
+        dom.mealWarning.textContent = 'Meal penalty accruing — ' + e.mealPenaltyCount + ' x $' + state.rules.mealPenaltyAmount + ' = ' + formatMoney(e.mealPenalties);
+      } else {
+        dom.mealWarning.classList.remove('visible');
+      }
+
+      // Lunch done info
+      if (state.lunchEndTime && !state.isOnLunch) {
+        dom.lunchDoneInfo.classList.add('visible');
+        dom.lunchDoneInfo.textContent = 'Lunch taken: ' + formatDurationShort(state.lunchTotalMs);
+      }
+    }
+
+    // ── Screen Navigation ──
+    function showScreen(id) {
+      [dom.screenSetup, dom.screenTracking, dom.screenSummary].forEach(function(s) {
+        s.classList.remove('active');
+      });
+      // Force reflow for transition
+      var target = $('screen-' + id);
+      void target.offsetWidth;
+      // Small delay for CSS transition
+      requestAnimationFrame(function() {
+        target.classList.add('active');
+      });
+    }
+
+    // ── Setup Logic ──
+    function updateRateLabel() {
+      var prefix = state.rateType === 'day' ? '$/' : '$/hr';
+      if (state.rateType === 'day') {
+        dom.rateLabel.textContent = '$/' + state.baseHours + 'hr Day';
+      } else {
+        dom.rateLabel.textContent = '$/Hour';
+      }
+    }
+
+    function validateStart() {
+      dom.btnStart.disabled = !(state.rate > 0);
+    }
+
+    function setupToggles(container, onSelect) {
+      var buttons = container.querySelectorAll('.toggle-btn');
+      buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          buttons.forEach(function(b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          onSelect(btn.dataset.value);
+        });
+      });
+    }
+
+    // ── Start Tracking ──
+    function startTracking() {
+      // Parse call time into today's date
+      var parts = state.callTime.split(':');
+      var callDate = new Date();
+      callDate.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+      state.callTimeDate = callDate;
+
+      // Reset tracking state
+      state.isTracking = true;
+      state.lunchStartTime = null;
+      state.lunchEndTime = null;
+      state.lunchTotalMs = 0;
+      state.isOnLunch = false;
+      state.wrapTime = null;
+      displayedEarnings = 0;
+      lastDomUpdate = 0;
+
+      // Reset UI
+      dom.bdDtRow.classList.add('hidden');
+      dom.bdPenaltyRow.classList.add('hidden');
+      dom.mealWarning.classList.remove('visible');
+      dom.lunchDoneInfo.classList.remove('visible');
+      dom.lunchInfo.style.display = 'none';
+      dom.btnLunch.textContent = 'Start Lunch';
+      dom.btnLunch.style.display = '';
+
+      saveSettings();
+      showScreen('tracking');
+
+      // Start animation loop
+      animFrameId = requestAnimationFrame(tick);
+    }
+
+    // ── Lunch ──
+    function toggleLunch() {
+      if (!state.isOnLunch && !state.lunchEndTime) {
+        // Start lunch
+        state.lunchStartTime = new Date();
+        state.isOnLunch = true;
+        dom.btnLunch.textContent = 'End Lunch';
+        dom.lunchInfo.style.display = '';
+      } else if (state.isOnLunch) {
+        // End lunch
+        state.lunchTotalMs += Date.now() - state.lunchStartTime.getTime();
+        state.lunchEndTime = new Date();
+        state.isOnLunch = false;
+        dom.btnLunch.style.display = 'none';
+        dom.lunchInfo.style.display = 'none';
+        dom.lunchDoneInfo.classList.add('visible');
+        dom.lunchDoneInfo.textContent = 'Lunch taken: ' + formatDurationShort(state.lunchTotalMs);
+        // Clear meal penalty warning
+        dom.mealWarning.classList.remove('visible');
+      }
+    }
+
+    // ── Wrap ──
+    function wrap() {
+      state.isTracking = false;
+      state.wrapTime = new Date();
+
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+
+      // If still on lunch, end it
+      if (state.isOnLunch) {
+        state.lunchTotalMs += Date.now() - state.lunchStartTime.getTime();
+        state.lunchEndTime = new Date();
+        state.isOnLunch = false;
+      }
+
+      // Final calculation
+      var final = calculateEarnings(state, state.wrapTime);
+      renderSummary(final);
+      showScreen('summary');
+    }
+
+    function renderSummary(e) {
+      // Date
+      dom.summaryDate.textContent = state.wrapTime.toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+
+      // Total
+      var money = splitMoney(e.total);
+      dom.sumDollars.textContent = money.dollars;
+      dom.sumCents.textContent = money.cents;
+
+      // Times
+      dom.sumCall.textContent = formatTime12(state.callTimeDate);
+      dom.sumWrap.textContent = formatTime12(state.wrapTime);
+      dom.sumHours.textContent = formatHoursMinutes(e.workedHours);
+      dom.sumLunch.textContent = state.lunchTotalMs > 0 ? formatDurationShort(state.lunchTotalMs) : 'None';
+
+      // Pay breakdown
+      dom.sumBaseLabel.textContent = 'Base (' + formatHoursMinutes(e.baseHours) + ')';
+      dom.sumBase.textContent = formatMoney(e.basePay);
+
+      if (e.otHours > 0) {
+        dom.sumOtRow.classList.remove('hidden');
+        dom.sumOtLabel.textContent = 'OT ' + state.rules.otMultiplier + 'x (' + formatHoursMinutes(e.otHours) + ')';
+        dom.sumOt.textContent = formatMoney(e.otPay);
+      } else {
+        dom.sumOtRow.classList.remove('hidden');
+        dom.sumOtLabel.textContent = 'OT ' + state.rules.otMultiplier + 'x';
+        dom.sumOt.textContent = '$0.00';
+      }
+
+      if (e.dtHours > 0) {
+        dom.sumDtRow.classList.remove('hidden');
+        dom.sumDtLabel.textContent = 'DT ' + state.rules.dtMultiplier + 'x (' + formatHoursMinutes(e.dtHours) + ')';
+        dom.sumDt.textContent = formatMoney(e.dtPay);
+      } else {
+        dom.sumDtRow.classList.add('hidden');
+      }
+
+      if (e.mealPenaltyCount > 0) {
+        dom.sumPenaltyRow.classList.remove('hidden');
+        dom.sumPenaltyLabel.textContent = 'Meal Penalties (' + e.mealPenaltyCount + ')';
+        dom.sumPenalty.textContent = formatMoney(e.mealPenalties);
+      } else {
+        dom.sumPenaltyRow.classList.add('hidden');
+      }
+
+      dom.sumTotal.textContent = formatMoney(e.total);
+    }
+
+    // ── LocalStorage ──
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          callTime: state.callTime,
+          rateType: state.rateType,
+          baseHours: state.baseHours,
+          rate: state.rate,
+          rules: state.rules,
+        }));
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadSettings() {
+      try {
+        var saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (!saved) return;
+        if (saved.callTime) state.callTime = saved.callTime;
+        if (saved.rateType) state.rateType = saved.rateType;
+        if (saved.baseHours) state.baseHours = saved.baseHours;
+        if (saved.rate) state.rate = saved.rate;
+        if (saved.rules) {
+          state.rules = Object.assign({}, state.rules, saved.rules);
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    function applySettingsToUI() {
+      dom.inputCallTime.value = state.callTime;
+      dom.inputRate.value = state.rate || '';
+
+      // Rate type toggle
+      dom.toggleRateType.querySelectorAll('.toggle-btn').forEach(function(btn) {
+        btn.classList.toggle('active', btn.dataset.value === state.rateType);
+      });
+
+      // Base hours toggle
+      dom.toggleBaseHours.querySelectorAll('.toggle-btn').forEach(function(btn) {
+        btn.classList.toggle('active', btn.dataset.value === String(state.baseHours));
+      });
+
+      // Rules
+      dom.inputOtMult.value = state.rules.otMultiplier;
+      dom.inputDtMult.value = state.rules.dtMultiplier;
+      dom.inputDtThreshold.value = state.rules.dtThreshold;
+      dom.inputMealPenalty.value = state.rules.mealPenaltyAmount;
+      dom.inputMealGrace.value = state.rules.mealGracePeriod;
+
+      updateRateLabel();
+      validateStart();
+    }
+
+    // ── Debounce ──
+    var saveTimeout = null;
+    function debouncedSave() {
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(saveSettings, 500);
+    }
+
+    // ── Event Binding ──
+    function init() {
+      loadSettings();
+      applySettingsToUI();
+
+      // Call time
+      dom.inputCallTime.addEventListener('change', function() {
+        state.callTime = this.value;
+        debouncedSave();
+      });
+
+      // Rate type
+      setupToggles(dom.toggleRateType, function(val) {
+        state.rateType = val;
+        updateRateLabel();
+        debouncedSave();
+      });
+
+      // Base hours
+      setupToggles(dom.toggleBaseHours, function(val) {
+        state.baseHours = parseInt(val, 10);
+        updateRateLabel();
+        debouncedSave();
+      });
+
+      // Rate input
+      dom.inputRate.addEventListener('input', function() {
+        state.rate = parseFloat(this.value) || 0;
+        validateStart();
+        debouncedSave();
+      });
+
+      // Rules toggle
+      dom.rulesToggle.addEventListener('click', function() {
+        this.classList.toggle('open');
+        dom.rulesContent.classList.toggle('open');
+      });
+
+      // Rules inputs
+      dom.inputOtMult.addEventListener('input', function() {
+        state.rules.otMultiplier = parseFloat(this.value) || 1.5;
+        debouncedSave();
+      });
+      dom.inputDtMult.addEventListener('input', function() {
+        state.rules.dtMultiplier = parseFloat(this.value) || 2.0;
+        debouncedSave();
+      });
+      dom.inputDtThreshold.addEventListener('input', function() {
+        state.rules.dtThreshold = parseFloat(this.value) || 12;
+        debouncedSave();
+      });
+      dom.inputMealPenalty.addEventListener('input', function() {
+        state.rules.mealPenaltyAmount = parseFloat(this.value) || 50;
+        debouncedSave();
+      });
+      dom.inputMealGrace.addEventListener('input', function() {
+        state.rules.mealGracePeriod = parseFloat(this.value) || 6;
+        debouncedSave();
+      });
+
+      // Start
+      dom.btnStart.addEventListener('click', startTracking);
+
+      // Lunch
+      dom.btnLunch.addEventListener('click', toggleLunch);
+
+      // Wrap
+      dom.btnWrap.addEventListener('click', function() {
+        dom.wrapModal.classList.add('visible');
+      });
+      dom.wrapCancel.addEventListener('click', function() {
+        dom.wrapModal.classList.remove('visible');
+      });
+      dom.wrapConfirm.addEventListener('click', function() {
+        dom.wrapModal.classList.remove('visible');
+        wrap();
+      });
+      // Close modal on overlay click
+      dom.wrapModal.addEventListener('click', function(e) {
+        if (e.target === dom.wrapModal) {
+          dom.wrapModal.classList.remove('visible');
+        }
+      });
+
+      // New day
+      dom.btnNewDay.addEventListener('click', function() {
+        showScreen('setup');
+      });
+    }
+
+    // ── Go ──
+    init();
+  })();
+  </script>
+</body>
+</html>
